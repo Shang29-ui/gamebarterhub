@@ -1,0 +1,114 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - SafeSkies</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/SafeSkies.styles.css" asp-append-version="true" />
+</head>
+<body>
+
+    <!-- Header -->
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-light bg-white border-bottom box-shadow mb-3">
+            <div class="container-fluid">
+                <a class="navbar-brand" asp-controller="Home" asp-action="Index">SafeSkies</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                        aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <div id="mainNav" class="collapse navbar-collapse">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                        <li class="nav-item"><a class="nav-link text-dark" asp-controller="Home" asp-action="Index">Home</a></li>
+
+                        <!-- Forecast Dropdown (regions) -->
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle text-dark" href="#" id="forecastDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                Forecast
+                            </a>
+                            <ul class="dropdown-menu" aria-labelledby="forecastDropdown">
+                                <li><a class="dropdown-item" asp-controller="Home" asp-action="Index" asp-route-region="Luzon">Luzon</a></li>
+                                <li><a class="dropdown-item" asp-controller="Home" asp-action="Index" asp-route-region="Visayas">Visayas</a></li>
+                                <li><a class="dropdown-item" asp-controller="Home" asp-action="Index" asp-route-region="Mindanao">Mindanao</a></li>
+                            </ul>
+                        </li>
+
+                        <!-- Hazard Maps Dropdown -->
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle text-dark" href="#" id="hazardDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                Hazard Maps
+                            </a>
+                            <ul class="dropdown-menu" aria-labelledby="hazardDropdown">
+                                <li><a class="dropdown-item" href="#">Flood Maps</a></li>
+                                <li><a class="dropdown-item" href="#">Typhoon Tracks</a></li>
+                                <li><a class="dropdown-item" href="#">Satellite Images</a></li>
+                            </ul>
+                        </li>
+
+                        <!-- News Dropdown -->
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle text-dark" href="#" id="newsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                News
+                            </a>
+                            <ul class="dropdown-menu" aria-labelledby="newsDropdown">
+                                <li><a class="dropdown-item" href="#">Advisories</a></li>
+                                <li><a class="dropdown-item" href="#">Press Releases</a></li>
+                                <li><a class="dropdown-item" href="#">Updates</a></li>
+                            </ul>
+                        </li>
+
+                        <li class="nav-item"><a class="nav-link text-dark" asp-controller="WeatherAlerts" asp-action="Index">Weather Alerts</a></li>
+                        <li class="nav-item"><a class="nav-link text-dark" asp-controller="Home" asp-action="Privacy">Privacy</a></li>
+                    </ul>
+
+                    <!-- ✅ Logout button aligned to top-right -->
+                    <ul class="navbar-nav ms-auto">
+                        <li class="nav-item">
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-outline-danger">Logout</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main role="main" class="container pb-3">
+        @RenderBody()
+    </main>
+
+    <!-- Scripts -->
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+
+    <!-- SignalR client library -->
+    <script src="~/lib/microsoft/signalr/dist/browser/signalr.js"></script>
+
+    <script>
+        // Create a connection to the hub
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/weatherHub")
+            .build();
+
+        // Listen for updates from the server
+        connection.on("ReceiveWeatherUpdate", (city, forecast) => {
+            const container = document.getElementById("forecastContainer");
+            if (container) {
+                container.innerHTML = `<strong>${city}:</strong> ${forecast}`;
+            }
+        });
+
+        // Start the connection
+        connection.start()
+            .then(() => console.log("Connected to WeatherHub"))
+            .catch(err => console.error("SignalR connection error:", err));
+    </script>
+</body>
+</html>

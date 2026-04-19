@@ -1,0 +1,191 @@
+﻿@using SafeSkies.Models
+@using System.Collections.Generic
+@using System.Linq
+@{
+    ViewData["Title"] = "SafeSkies - Forecast & Advisories";
+
+    // Avoid dynamic Any() binder error by casting ViewBag.Alerts to a concrete list
+    var alerts = ViewBag.Alerts as List<WeatherAlert> ?? new List<WeatherAlert>();
+}
+
+<div class="container-fluid py-4">
+    <!-- Top hero similar to PAGASA: search + quick stats + alerts -->
+    <div class="row mb-3">
+        <div class="col-lg-8">
+            <div class="card bg-light mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h3 class="mb-1">Philippine Weather Overview</h3>
+                            <p class="mb-0 text-muted">Latest conditions for the selected city</p>
+                        </div>
+
+                        <form class="d-flex" method="get" asp-controller="Home" asp-action="Index">
+                            <input class="form-control me-2" type="search" name="city" placeholder="Enter city (e.g. Manila)" aria-label="Search" />
+                            <button class="btn btn-primary" type="submit">Go</button>
+                        </form>
+                    </div>
+
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <h5>Current: @(User.Identity?.Name ?? "Guest")</h5>
+                            <p class="lead">@ViewBag.CurrentWeather</p>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="d-flex gap-2 flex-wrap">
+                                <a class="btn btn-outline-secondary" href="/WeatherAlerts">Weather Advisories</a>
+                                <a class="btn btn-outline-secondary" href="/Home/Privacy">Weather Safety Tips</a>
+                                <a class="btn btn-outline-secondary" href="https://www.pagasa.dost.gov.ph/" target="_blank">PAGASA</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card mb-3">
+                <div class="card-header">Latest Advisories</div>
+                <div class="card-body small" style="max-height:220px; overflow:auto;">
+                    @if (alerts.Any())
+                    {
+                        <ul class="list-unstyled mb-0">
+                            @foreach (var a in alerts)
+                            {
+                                <li class="mb-2">
+                                    <strong>@a.Location</strong> — @a.Message<br />
+                                    <small class="text-muted">@a.Timestamp</small>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <div class="text-muted">No current advisories.</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main content: map + forecast columns -->
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card mb-3">
+                <div class="card-header">Radar / Interactive Map</div>
+                <div class="card-body p-0">
+                    <div id="mapWrapper" style="min-height:420px;">
+                        <div id="mapLoading" aria-hidden="false">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading map...</span>
+                            </div>
+                        </div>
+
+                        <iframe id="windyFrame" title="Interactive weather map"
+                                src="https://embed.windy.com/embed2.html?lat=@(ViewBag.MapLat ?? 14.6)&lon=@(ViewBag.MapLon ?? 120.98)&zoom=6" 
+                                style="width:100%;height:520px;border:0;">
+                        </iframe>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header">5-Day Forecast</div>
+                <div class="card-body">
+                    @if (ViewBag.Forecast != null)
+                    {
+                        <div class="row">
+                            @foreach (var item in ViewBag.Forecast)
+                            {
+                                <div class="col-md-3 mb-2">
+                                    <div class="border p-2 text-center">
+                                        <div class="fw-bold">@item.GetProperty("dt_txt").GetString()</div>
+                                        <div>@item.GetProperty("main").GetProperty("temp_max") °C / @item.GetProperty("main").GetProperty("temp_min") °C</div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-muted">Forecast data not available.</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card mb-3">
+                <div class="card-header">Quick Links</div>
+                <div class="card-body">
+                    <ul class="list-unstyled">
+                        <li><a href="/WeatherAlerts">Active Weather Alerts</a></li>
+                        <li><a href="/Account/Register">Register for Notifications</a></li>
+                        <li><a href="https://www.pagasa.dost.gov.ph/">PAGASA Official</a></li>
+                        <li><a href="/Home/Privacy">Safety & Preparedness</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header">Offline Map</div>
+                <div class="card-body text-center">
+                    <div id="offlineMapPlaceholder">
+                        <img src="/image/clouds.jpg" class="img-fluid" alt="Map snapshot" />
+                        <div class="text-muted small mt-2">If you're offline the interactive map is unavailable. Reconnect to view live data.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+</div>
+
+<script>
+    // Map online/offline handling + loading indicator
+    (function(){
+        const wrapper = document.getElementById('mapWrapper');
+        const offlinePlaceholder = document.getElementById('offlineMapPlaceholder');
+        const loading = document.getElementById('mapLoading');
+        const iframe = document.getElementById('windyFrame');
+
+        function showLoading(){ if(loading) loading.style.display = 'flex'; }
+        function hideLoading(){ if(loading) loading.style.display = 'none'; }
+
+        function setOffline(){
+            if(wrapper) wrapper.style.display = 'none';
+            if(offlinePlaceholder) offlinePlaceholder.style.display = 'block';
+        }
+        function setOnline(){
+            if(wrapper) wrapper.style.display = '';
+            if(offlinePlaceholder) offlinePlaceholder.style.display = 'none';
+            if(iframe){
+                showLoading();
+                // reload iframe to ensure latest content
+                iframe.src = iframe.src;
+            }
+        }
+
+        // hide loading when iframe finishes loading
+        if(iframe){
+            iframe.addEventListener('load', function(){
+                hideLoading();
+            });
+
+            // fallback: if iframe doesn't load in 12s, hide loader and show message
+            setTimeout(function(){
+                if(loading && loading.style.display !== 'none'){
+                    hideLoading();
+                    // If offline, show placeholder
+                    if(!navigator.onLine) setOffline();
+                }
+            }, 12000);
+        }
+
+        // Initial state
+        if(!navigator.onLine) setOffline(); else setOnline();
+
+        window.addEventListener('online', setOnline);
+        window.addEventListener('offline', setOffline);
+    })();
+</script>

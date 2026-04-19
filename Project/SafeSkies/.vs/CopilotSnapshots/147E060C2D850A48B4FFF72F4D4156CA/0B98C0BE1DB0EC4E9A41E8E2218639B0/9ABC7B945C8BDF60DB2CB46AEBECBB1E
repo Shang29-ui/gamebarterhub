@@ -1,0 +1,115 @@
+﻿@model SafeSkies.Models.HomeViewModel
+@{
+    ViewData["Title"] = "SafeSkies - Forecast & Advisories";
+}
+
+<div class="container-fluid py-4">
+    <!-- Top hero similar to PAGASA: search + quick stats + alerts -->
+    <div class="row mb-3">
+        <div class="col-lg-12">
+            <div class="card bg-light mb-3 hero-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h4 class="mb-1">Philippine Weather Overview</h4>
+                            <p class="mb-0 text-muted small">Latest conditions for the selected region</p>
+                        </div>
+
+                        <form class="d-flex" method="get" asp-controller="Home" asp-action="Index">
+                            <input class="form-control form-control-sm me-2" type="search" name="region" placeholder="Enter region (Luzon/Visayas/Mindanao)" aria-label="Search" />
+                            <button class="btn btn-primary btn-sm" type="submit">Go</button>
+                        </form>
+                    </div>
+
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <div class="small"><strong>Current:</strong> @(User.Identity?.Name ?? "Guest")</div>
+                            <div class="mt-1 small text-muted">@Model.CurrentWeather</div>
+                        </div>
+                        <div class="col-md-6 text-md-end mt-2 mt-md-0">
+                            <div class="d-flex justify-content-end gap-2 flex-wrap">
+                                <a class="btn btn-outline-secondary btn-sm" href="/WeatherAlerts">Weather Advisories</a>
+                                <a class="btn btn-outline-secondary btn-sm" href="/Home/Privacy">Weather Safety Tips</a>
+                                <a class="btn btn-outline-secondary btn-sm" href="https://www.pagasa.dost.gov.ph/" target="_blank">PAGASA</a>
+                            </div>
+                        </div>
+                    </div>
+
+    <!-- Small footer under hero -->
+    <div class="row">
+        <div class="col-12">
+            <div class="text-center text-muted small mt-2 mb-4 hero-footer">Data provided by Open-Meteo and Windy. For critical alerts rely on official agencies like PAGASA.</div>
+        </div>
+    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- right column removed -->
+    </div>
+
+    <!-- Main content: map + forecast columns -->
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card mb-3">
+                <div class="card-header">Radar / Interactive Map</div>
+                <div class="card-body p-0">
+                    <div id="mapWrapper" style="min-height:420px;">
+                        <div id="mapLoading" aria-hidden="false">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading map...</span>
+                            </div>
+                        </div>
+
+                        <iframe id="windyFrame" title="Interactive weather map"
+                                src="https://embed.windy.com/embed2.html?lat=@(Model.MapLat)&lon=@(Model.MapLon)&zoom=6" 
+                                style="width:100%;height:520px;border:0;">
+                        </iframe>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Forecast removed as requested -->
+        </div>
+
+        <!-- right sidebar removed -->
+    </div>
+    
+</div>
+
+<script>
+    // Map online/offline handling + loading indicator
+    (function(){
+        const wrapper = document.getElementById('mapWrapper');
+        // offlinePlaceholder removed with sidebar; only manage map wrapper and loading
+        const loading = document.getElementById('mapLoading');
+        const iframe = document.getElementById('windyFrame');
+
+        function showLoading(){ if(loading) loading.style.display = 'flex'; }
+        function hideLoading(){ if(loading) loading.style.display = 'none'; }
+
+        function setOffline(){ if(wrapper) wrapper.style.display = 'none'; }
+        function setOnline(){ if(wrapper) wrapper.style.display = ''; if(iframe){ showLoading(); iframe.src = iframe.src; } }
+
+        // hide loading when iframe finishes loading
+        if(iframe){
+            iframe.addEventListener('load', function(){
+                hideLoading();
+            });
+
+            // fallback: if iframe doesn't load in 12s, hide loader and show message
+            setTimeout(function(){
+                if(loading && loading.style.display !== 'none'){
+                    hideLoading();
+                    if(!navigator.onLine) setOffline();
+                }
+            }, 12000);
+        }
+
+        // Initial state
+        if(!navigator.onLine) setOffline(); else setOnline();
+
+        window.addEventListener('online', setOnline);
+        window.addEventListener('offline', setOffline);
+    })();
+</script>

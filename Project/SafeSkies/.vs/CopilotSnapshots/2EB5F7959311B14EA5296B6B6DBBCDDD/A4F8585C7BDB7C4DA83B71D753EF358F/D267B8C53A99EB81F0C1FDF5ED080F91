@@ -1,0 +1,42 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using SafeSkies.Models;
+
+namespace SafeSkies.Controllers
+{
+    public class WeatherAlertsController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+
+        public WeatherAlertsController(ApplicationDbContext context)
+        {
+            _context = context;
+        }
+
+        public IActionResult Index()
+        {
+            var alerts = _context.WeatherAlerts
+                                 .OrderByDescending(a => a.Timestamp)
+                                 .ToList();
+            return View(alerts);
+        }
+
+        // Return latest alerts as JSON for client-side refresh
+        [HttpGet]
+        public IActionResult GetLatest(int take = 10)
+        {
+            var alerts = _context.WeatherAlerts
+                                 .OrderByDescending(a => a.Timestamp)
+                                 .Take(take)
+                                 .Select(a => new {
+                                     a.Id,
+                                     a.Location,
+                                     a.Severity,
+                                     a.Message,
+                                     Timestamp = a.Timestamp.ToString("o") // ISO format
+                                 })
+                                 .ToList();
+
+            return Json(alerts);
+        }
+    }
+}

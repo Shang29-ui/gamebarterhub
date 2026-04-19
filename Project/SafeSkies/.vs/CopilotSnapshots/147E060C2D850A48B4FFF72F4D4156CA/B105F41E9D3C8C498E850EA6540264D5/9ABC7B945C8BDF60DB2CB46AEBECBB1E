@@ -1,0 +1,143 @@
+﻿@{
+    ViewData["Title"] = "SafeSkies Dashboard";
+}
+
+<div class="container mt-4">
+
+    <!-- Welcome Panel -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <h2>Welcome, @(User.Identity?.Name ?? "Guest")</h2>
+            <p>@ViewBag.CurrentWeather</p> <!-- Live weather string from HomeController -->
+            <p>You are now logged in. This is your main dashboard.</p>
+           
+        </div>
+    </div>
+
+    <!-- Forecast Section -->
+    <div class="card mb-4">
+        <div class="card-header">5-Day Forecast</div>
+        <div class="card-body">
+            <table class="table table-bordered">
+                <thead>
+                    <tr><th>Date</th><th>High</th><th>Low</th></tr>
+                </thead>
+                <tbody>
+                    @if (ViewBag.Forecast != null)
+                    {
+                        foreach (var item in ViewBag.Forecast)
+                        {
+                            <tr>
+                                <td>@item.GetProperty("dt_txt").GetString()</td>
+                                <td>@item.GetProperty("main").GetProperty("temp_max") °C</td>
+                                <td>@item.GetProperty("main").GetProperty("temp_min") °C</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="3">No forecast data available.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Alerts Section -->
+    <div class="card mb-4">
+        <div class="card-header">Latest Weather Alerts</div>
+        <div class="card-body">
+            <table class="table table-striped">
+                <thead>
+                    <tr><th>Location</th><th>Severity</th><th>Message</th><th>Timestamp</th></tr>
+                </thead>
+                <tbody>
+                    @if (ViewBag.Alerts != null)
+                    {
+                        foreach (var alert in ViewBag.Alerts)
+                        {
+                            var severityClass = alert.Severity switch
+                            {
+                                            "High" => "table-danger",     // red
+                                            "Moderate" => "table-warning", // yellow
+                                            "Low" => "table-success",     // green
+                                _ => ""
+                            };
+
+                            var severityIcon = alert.Severity switch
+                            {
+                                            "High" => "⚠️",
+                                            "Moderate" => "⚡",
+                                            "Low" => "🌦",
+                                _ => ""
+                            };
+
+                            <tr class="@severityClass">
+                                <td>@alert.Location</td>
+                                <td>@severityIcon @alert.Severity</td>
+                                <td>@alert.Message</td>
+                                <td>@alert.Timestamp</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="4">No alerts available.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- News Section -->
+    <div class="card mb-4">
+        <div class="card-header">News & Advisories</div>
+        <div class="card-body">
+            <p>Coming soon: official advisories and updates.</p>
+        </div>
+    </div>
+    <div id="forecastContainer">
+        Waiting for live forecast updates...
+    </div>
+
+    <!-- Interactive map (Windy embed) -->
+    <div class="card mt-4">
+        <div class="card-header">Interactive Weather Map</div>
+        <div class="card-body">
+            <div id="mapWrapper">
+                <iframe id="windyFrame" title="Interactive weather map"
+                        src="https://embed.windy.com/embed2.html?lat=@(ViewBag.MapLat ?? 14.6)&lon=@(ViewBag.MapLon ?? 120.98)&zoom=6"
+                        style="width:100%;height:600px; border:0;">
+                </iframe>
+            </div>
+            <noscript>
+                <div class="alert alert-info">Interactive map requires JavaScript. Open <a href="https://www.windy.com/?@(ViewBag.MapLat ?? 14.6),@(ViewBag.MapLon ?? 120.98),6">Windy.com</a>.</div>
+            </noscript>
+        </div>
+    </div>
+
+    <script>
+        // If the browser is offline, replace the interactive iframe with a local placeholder
+        (function() {
+            const wrapper = document.getElementById('mapWrapper');
+            if (!navigator.onLine && wrapper) {
+                wrapper.innerHTML = '<div class="alert alert-warning">Offline — interactive map unavailable.</div>' +
+                                    '<img src="/image/clouds.jpg" alt="map placeholder" class="img-fluid" />';
+            }
+
+            // Listen for online event and reload iframe when connection returns
+            window.addEventListener('online', function() {
+                const iframe = document.getElementById('windyFrame');
+                if (iframe) {
+                    // reload to ensure the embed initializes
+                    iframe.src = iframe.src;
+                } else if (wrapper) {
+                    // create iframe back if it was replaced
+                    const lat = '@(ViewBag.MapLat ?? 14.6)';
+                    const lon = '@(ViewBag.MapLon ?? 120.98)';
+                    wrapper.innerHTML = `<iframe id="windyFrame" title="Interactive weather map" src="https://embed.windy.com/embed2.html?lat=${lat}&lon=${lon}&zoom=6" style="width:100%;height:600px;border:0;"></iframe>`;
+                }
+            });
+        })();
+    </script>
+</div>

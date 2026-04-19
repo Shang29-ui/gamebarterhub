@@ -1,0 +1,191 @@
+﻿@model SafeSkies.Models.HomeViewModel
+@{
+    ViewData["Title"] = "SafeSkies - Forecast & Advisories";
+}
+
+<div class="container-fluid py-2 content-with-footer">
+    <!-- Top hero similar to PAGASA: search + quick stats + alerts -->
+    <div class="row mb-3">
+        <div class="col-lg-12">
+            <div class="card bg-light mb-3 hero-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h4 class="mb-1">Philippine Weather Overview</h4>
+                            <p class="mb-0 text-muted small">Latest conditions for the selected region</p>
+                        </div>
+
+                        <form class="d-flex position-relative" method="get" asp-controller="Home" asp-action="Index">
+                            <div style="flex:1; position:relative;">
+                                <input id="regionInput" class="form-control form-control-sm me-2" type="search" name="region" autocomplete="off" placeholder="Enter region or city (e.g. Luzon, Manila, Cebu)" value="@(Model?.Region ?? string.Empty)" aria-label="Search" />
+                                <div id="suggestions" class="suggestions d-none" style="position:absolute;left:0;right:0;z-index:1050;background:#fff;border:1px solid rgba(0,0,0,.15);border-radius:6px;max-height:220px;overflow:auto;margin-top:4px;"></div>
+                            </div>
+                            <button class="btn btn-primary btn-sm ms-2" type="submit">Go</button>
+                        </form>
+
+                        @if(!string.IsNullOrEmpty((string)ViewData["GeocodeMessage"]))
+                        {
+                            <div class="mt-2">
+                                <div class="alert alert-warning small mb-0">@ViewData["GeocodeMessage"]</div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="row mt-2">
+                        <div class="col-md-6">
+                            <div class="small"><strong>Current weather</strong></div>
+                            <div class="mt-1 small text-muted">@Model.CurrentWeather</div>
+                        </div>
+                        <div class="col-md-6 text-md-end mt-2 mt-md-0">
+                            <div class="d-flex justify-content-end gap-2 flex-wrap">
+                                <a class="btn btn-outline-secondary btn-sm" href="/WeatherAlerts">Weather Advisories</a>
+                                <a class="btn btn-outline-secondary btn-sm" href="/Home/Privacy">Weather Safety Tips</a>
+                                <a class="btn btn-outline-secondary btn-sm" href="https://www.pagasa.dost.gov.ph/" target="_blank">PAGASA</a>
+                            </div>
+                        </div>
+                    </div>
+
+    <!-- hero ends -->
+                </div>
+            </div>
+        </div>
+
+        <!-- right column removed -->
+    </div>
+
+    <!-- Main content: map + forecast columns -->
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card mb-3">
+                <div class="card-header">Radar / Interactive Map</div>
+                <div class="card-body p-0">
+                    <div id="mapWrapper" style="height:calc(100vh - 260px);">
+                        <div id="mapLoading" aria-hidden="false">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading map...</span>
+                            </div>
+                        </div>
+
+                        @{
+                            var zoom = new[] { "luzon", "visayas", "mindanao" } .Contains((Model?.Region ?? string.Empty).ToLowerInvariant()) ? 6 : 10;
+                        }
+                        <iframe id="windyFrame" title="Interactive weather map"
+                                src="https://embed.windy.com/embed2.html?lat=@(Model.MapLat)&lon=@(Model.MapLon)&zoom=@(zoom)" 
+                                style="width:100%;height:100%;border:0;min-height:360px;">
+                        </iframe>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Forecast removed as requested -->
+        </div>
+
+        <!-- right sidebar removed -->
+    </div>
+    
+</div>
+
+<script>
+    // Map online/offline handling + loading indicator
+    (function(){
+        const wrapper = document.getElementById('mapWrapper');
+        // offlinePlaceholder removed with sidebar; only manage map wrapper and loading
+        const loading = document.getElementById('mapLoading');
+        const iframe = document.getElementById('windyFrame');
+
+        function showLoading(){ if(loading) loading.style.display = 'flex'; }
+        function hideLoading(){ if(loading) loading.style.display = 'none'; }
+
+        function setOffline(){ if(wrapper) wrapper.style.display = 'none'; }
+        function setOnline(){ if(wrapper) wrapper.style.display = ''; if(iframe){ showLoading(); iframe.src = iframe.src; } }
+
+        // hide loading when iframe finishes loading
+        if(iframe){
+            iframe.addEventListener('load', function(){
+                hideLoading();
+            });
+
+            // fallback: if iframe doesn't load in 12s, hide loader and show message
+            setTimeout(function(){
+                if(loading && loading.style.display !== 'none'){
+                    hideLoading();
+                    if(!navigator.onLine) setOffline();
+                }
+            }, 12000);
+        }
+
+        // Initial state
+        if(!navigator.onLine) setOffline(); else setOnline();
+
+        window.addEventListener('online', setOnline);
+        window.addEventListener('offline', setOffline);
+    })();
+</script>
+
+<script>
+    // Autocomplete via server-side proxy at /api/geocode?q=... (calls Mapbox or Nominatim server-side)
+    (function(){
+        var input = document.getElementById('regionInput');
+        var suggestions = document.getElementById('suggestions');
+        var debounceTimer = null;
+
+        function clearSuggestions(){ suggestions.innerHTML = ''; suggestions.classList.add('d-none'); }
+
+        function makeItem(text){
+            var el = document.createElement('div');
+            el.className = 'p-2 suggestion-item';
+            el.style.cursor = 'pointer';
+            el.textContent = text;
+            el.addEventListener('click', function(){
+                input.value = text;
+                clearSuggestions();
+                var form = input.closest('form');
+                if(form) form.submit();
+            });
+            return el;
+        }
+
+        input.addEventListener('input', function(){
+            var q = input.value.trim();
+            if(debounceTimer) clearTimeout(debounceTimer);
+            if(!q){ clearSuggestions(); return; }
+            debounceTimer = setTimeout(function(){
+                var url = '/api/geocode?q=' + encodeURIComponent(q);
+                fetch(url).then(function(r){ return r.json(); }).then(function(data){
+                    suggestions.innerHTML = '';
+                    if(!data) { clearSuggestions(); return; }
+
+                    // Mapbox returns an object with features[]; our fallback returns an array of {place,lat,lon}
+                    if(Array.isArray(data)){
+                        if(data.length === 0) { clearSuggestions(); return; }
+                        data.forEach(function(item){
+                            var place = item.place || item.text || item.place_name || '';
+                            if(place) suggestions.appendChild(makeItem(place));
+                        });
+                    } else if (data.features && Array.isArray(data.features)){
+                        if(data.features.length === 0) { clearSuggestions(); return; }
+                        data.features.forEach(function(f){
+                            var place = f.place_name || f.text || '';
+                            if(place) suggestions.appendChild(makeItem(place));
+                        });
+                    } else {
+                        clearSuggestions();
+                        return;
+                    }
+
+                    suggestions.classList.remove('d-none');
+                }).catch(function(){ clearSuggestions(); });
+            }, 250);
+        });
+
+        // close suggestions when clicking outside
+        document.addEventListener('click', function(e){ if(!suggestions.contains(e.target) && e.target !== input) clearSuggestions(); });
+    })();
+</script>
+
+<!-- Sticky footer at bottom of page -->
+<footer class="site-footer">
+    <div class="container">
+        <span class="text-muted">Data provided by Open-Meteo and Windy. For critical alerts rely on official agencies like PAGASA.</span>
+    </div>
+</footer>

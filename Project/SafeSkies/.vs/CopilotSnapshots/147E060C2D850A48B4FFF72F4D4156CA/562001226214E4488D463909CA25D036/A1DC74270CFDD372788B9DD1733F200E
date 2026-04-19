@@ -1,0 +1,49 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using SafeSkies.Models;
+using SafeSkies.Services;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace SafeSkies.Controllers
+{
+    public class HomeController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+        private readonly WeatherServices _weatherService;
+
+        public HomeController(ApplicationDbContext context, WeatherServices weatherService)
+        {
+            _context = context;
+            _weatherService = weatherService;
+        }
+
+        public async Task<IActionResult> Index(string city = "Manila")
+        {
+            // Alerts from DB
+            var alerts = _context.WeatherAlerts
+                                 .OrderByDescending(a => a.Timestamp)
+                                 .Take(10)
+                                 .ToList();
+            ViewBag.Alerts = alerts;
+
+            // Map city to coordinates (Open-Meteo requires lat/lon)
+            (double lat, double lon) coords = city switch
+            {
+                "Manila" => (14.6, 120.98),
+                "Cebu" => (10.32, 123.9),
+                "Davao" => (7.07, 125.6),
+                _ => (15.3, 119.9) // default coordinates
+            };
+
+            // Provide coordinates to the view for the interactive map
+            ViewBag.MapLat = coords.lat;
+            ViewBag.MapLon = coords.lon;
+
+            ViewBag.CurrentWeather = await _weather_service_getweather_async_safe(coords.lat, coords.lon);
+
+            // Local helper to call the weather service safely (keeps controller cleaner)
+
+            return View();
+        }
+    }
+}

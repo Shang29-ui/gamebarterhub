@@ -1,0 +1,25 @@
+﻿@model IEnumerable<SafeSkies.Models.WeatherAlert>
+
+<h2>Weather Alerts</h2>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Location</th>
+            <th>Severity</th>
+            <th>Message</th>
+            <th>Timestamp</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var alert in Model)
+        {
+            <tr>
+                <td>@alert.Location</td>
+                <td>@alert.Severity</td>
+                <td>@alert.Message</td>
+                <td>@alert.Timestamp</td>
+            </tr>
+        }
+    </tbody>
+</table>

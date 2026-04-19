@@ -1,0 +1,180 @@
+﻿@model IEnumerable<SafeSkies.Models.WeatherAlert>
+
+@{
+    ViewData["Title"] = "Weather Alerts";
+}
+
+<div class="container mt-4">
+    <h2 class="mb-1">🌩️ Active Weather Alerts</h2>
+    <p class="text-muted mb-3">Live weather conditions across major Philippine cities. Auto-refreshes every 60 seconds.</p>
+
+    <!-- Legend -->
+    <div class="d-flex gap-3 mb-4">
+        <span class="badge bg-danger px-3 py-2">🔴 High</span>
+        <span class="badge bg-warning text-dark px-3 py-2">🟡 Medium</span>
+        <span class="badge bg-success px-3 py-2">🟢 Low</span>
+    </div>
+
+    <!-- Live Alerts Cards -->
+    <div id="alertsContainer" class="row g-3 mb-5">
+        <div class="col-12 text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 text-muted">Loading live alerts...</p>
+        </div>
+    </div>
+
+    <!-- Toast container (bottom-right) for SignalR real-time alerts -->
+    <div id="toastContainer" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index:1100;">
+        @foreach (var alert in Model)
+        {
+            var badgeClass = alert.Severity switch
+            {
+                        "High" => "bg-danger",
+                        "Moderate" => "bg-warning text-dark",
+                        "Low" => "bg-success",
+                _ => "bg-secondary"
+            };
+
+            <div class="toast show alert-toast" role="alert" aria-live="assertive" aria-atomic="true" data-id="@alert.Id">
+                <div class="toast-header">
+                    <strong class="me-auto">@alert.Location</strong>
+                    <small class="text-muted ms-2">@alert.Timestamp.ToLocalTime().ToString("g")</small>
+                    <button type="button" class="btn-close ms-2" data-bs-dismiss="toast" aria-label="Close" data-id="@alert.Id"></button>
+                </div>
+                <div class="toast-body">
+                    <span class="badge @badgeClass rounded-pill me-2">@alert.Severity</span>
+                    @alert.Message
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<script>
+    // ─── Live Weather Cards ───────────────────────────────────────────
+    function getSeverityColor(severity) {
+        if (severity === "High") return "danger";
+        if (severity === "Medium") return "warning";
+        return "success";
+    }
+
+    function getSeverityIcon(severity) {
+        if (severity === "High") return "🔴";
+        if (severity === "Medium") return "🟡";
+        return "🟢";
+    }
+
+    async function loadAlerts() {
+        try {
+            const response = await fetch('/WeatherAlerts/GetLiveAlerts');
+            const alerts = await response.json();
+            const container = document.getElementById('alertsContainer');
+
+            if (alerts.length === 0) {
+                container.innerHTML = '<div class="col-12"><div class="alert alert-info">No active alerts at the moment.</div></div>';
+                return;
+            }
+
+            container.innerHTML = alerts.map(alert => `
+                <div class="col-md-6 col-lg-4">
+                    <div class="card border-${getSeverityColor(alert.severity)} h-100 shadow-sm">
+                        <div class="card-header bg-${getSeverityColor(alert.severity)} text-${alert.severity === 'Medium' ? 'dark' : 'white'} d-flex justify-content-between align-items-center">
+                            <strong>${getSeverityIcon(alert.severity)} ${alert.location}</strong>
+                            <span class="badge bg-light text-dark">${alert.severity}</span>
+                        </div>
+                        <div class="card-body">
+                            <p class="card-text">${alert.message}</p>
+                        </div>
+                        <div class="card-footer text-muted small">
+                            🕐 ${alert.timestamp}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        } catch (e) {
+            document.getElementById('alertsContainer').innerHTML =
+                '<div class="col-12"><div class="alert alert-danger">Failed to load alerts. Please try again.</div></div>';
+        }
+    }
+
+    loadAlerts();
+    setInterval(loadAlerts, 60000);
+
+    // ─── Toast / SignalR ──────────────────────────────────────────────
+    (function(){
+        const container = document.getElementById('toastContainer');
+        if(!container) return;
+
+        function createToast(a){
+            const div = document.createElement('div');
+            div.className = 'toast show alert-toast';
+            div.setAttribute('role','alert');
+            div.setAttribute('aria-live','assertive');
+            div.setAttribute('aria-atomic','true');
+            div.setAttribute('data-id', a.id || a.Id);
+
+            const header = document.createElement('div'); header.className = 'toast-header';
+            const strong = document.createElement('strong'); strong.className='me-auto'; strong.textContent = a.location || a.Location || '';
+            const small = document.createElement('small'); small.className='text-muted ms-2'; try{ small.textContent = new Date(a.timestamp || a.Timestamp).toLocaleString(); }catch(e){}
+            const btn = document.createElement('button'); btn.type='button'; btn.className='btn-close ms-2'; btn.setAttribute('data-id', a.id || a.Id);
+            btn.addEventListener('click', onDeleteClick);
+            header.appendChild(strong); header.appendChild(small); header.appendChild(btn);
+
+            const body = document.createElement('div'); body.className='toast-body';
+            const sev = document.createElement('span'); sev.className = 'badge ' + ((a.severity||a.Severity)=='High' ? 'bg-danger' : ((a.severity||a.Severity)=='Moderate' ? 'bg-warning text-dark' : ((a.severity||a.Severity)=='Low' ? 'bg-success' : 'bg-secondary'))) + ' rounded-pill me-2'; sev.textContent = a.severity || a.Severity || '';
+            body.appendChild(sev);
+            const txt = document.createTextNode(a.message || a.Message || ''); body.appendChild(txt);
+
+            div.appendChild(header); div.appendChild(body);
+            return div;
+        }
+
+        function onDeleteClick(e){
+            const id = this.getAttribute('data-id');
+            if(!id) return;
+            fetch('/WeatherAlerts/Delete?id=' + encodeURIComponent(id), { method: 'POST' }).then(function(res){
+                if(res.ok || res.status === 204){
+                    const el = container.querySelector('[data-id="' + id + '"]'); if(el) el.remove();
+                } else console.error('delete failed', res.status);
+            }).catch(function(err){ console.error('delete error', err); });
+        }
+
+        try{ document.querySelectorAll('.alert-toast .btn-close').forEach(b => b.addEventListener('click', onDeleteClick)); }catch(e){}
+
+        if(typeof signalR !== 'undefined'){
+            const connection = new signalR.HubConnectionBuilder().withUrl('/weatherHub').withAutomaticReconnect().build();
+
+            connection.on('ReceiveWeatherAlert', function(a){
+                try{
+                    const t = createToast(a);
+                    if(container.firstChild) container.insertBefore(t, container.firstChild); else container.appendChild(t);
+                    if(window.Notification && Notification.permission === 'granted'){
+                        try{ new Notification((a.location || a.Location || 'Alert'), { body: (a.message || a.Message || '' ) }); }catch(e){}
+                    } else if(window.Notification && Notification.permission !== 'denied'){
+                        Notification.requestPermission();
+                    }
+                }catch(e){ console.debug('signalr recv alert error', e); }
+            });
+
+            connection.on('RemoveWeatherAlert', function(id){
+                try{ const el = container.querySelector('[data-id="' + id + '"]'); if(el) el.remove(); }catch(e){}
+            });
+
+            connection.start().catch(function(err){ console.error('SignalR start failed:', err); });
+        }
+
+        async function loadLatest(){
+            try{
+                const res = await fetch('/WeatherAlerts/GetLatest'); if(!res.ok) return;
+                const data = await res.json();
+                for(const a of data.reverse()){
+                    if(container.querySelector('[data-id="' + a.id + '"]')) continue;
+                    const t = createToast(a);
+                    container.appendChild(t);
+                }
+            }catch(e){ console.debug('load latest failed', e); }
+        }
+
+        setTimeout(loadLatest, 200);
+    })();
+</script>

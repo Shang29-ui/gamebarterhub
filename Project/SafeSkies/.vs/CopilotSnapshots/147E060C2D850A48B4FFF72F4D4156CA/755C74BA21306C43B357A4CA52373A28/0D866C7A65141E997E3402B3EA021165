@@ -1,0 +1,119 @@
+﻿html {
+    font-size: 14px;
+    height: 100%;
+}
+
+@media (min-width: 768px) {
+    html {
+        font-size: 16px;
+    }
+}
+
+.btn:focus,
+.btn:active:focus,
+.btn-link.nav-link:focus,
+.form-control:focus,
+.form-check-input:focus {
+    box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+/* Background image */
+body {
+    background: url('/image/clouds.jpg') no-repeat center center fixed;
+    background-size: cover;
+    margin: 0;
+    height: 100%;
+}
+
+/* Floating form placeholders */
+.form-floating > .form-control-plaintext::placeholder,
+.form-floating > .form-control::placeholder {
+    color: var(--bs-secondary-color);
+    text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder,
+.form-floating > .form-control:focus::placeholder {
+    text-align: start;
+}
+
+/* SafeSkies custom styles */
+body {
+    color: #222;
+}
+
+.navbar-brand {
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.card-header {
+    background: linear-gradient(90deg,#0d6efd22,#ffffff00);
+    font-weight: 600;
+}
+
+.card.bg-light {
+    background: rgba(255,255,255,0.92);
+}
+
+/* Map styling */
+#mapWrapper { position: relative; background: #000; }
+#mapWrapper iframe { display: block; width: 100%; border: 0; border-radius: 4px; }
+
+/* Loading overlay for map */
+#mapLoading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,0.6);
+    z-index: 8;
+}
+
+.spinner-border { width: 3rem; height: 3rem; }
+
+/* Offline placeholder hidden by default; shown when offline via JS */
+#offlineMapPlaceholder { display: none; }
+
+/* Forecast tiles */
+.forecast-tile { background: rgba(255,255,255,0.9); border-radius: 6px; padding: 0.75rem; }
+
+/* Advisories list */
+.card .list-unstyled li { padding-bottom: 0.5rem; border-bottom: 1px dashed #eee; margin-bottom: 0.5rem; }
+
+@media (max-width: 767.98px) {
+    #mapWrapper iframe { height: 320px; }
+}
+
+/* Hero (top) compact styles */
+.hero-card {
+    padding: 0; /* rely on card-body spacing */
+}
+.hero-card .card-body {
+    padding: 1rem 1.25rem; /* smaller than default */
+}
+.hero-card h4 { font-size: 1.25rem; margin-bottom: 0.1rem; }
+.hero-card .lead { font-size: 0.95rem; }
+.hero-footer { opacity: 0.9; }
+
+@media (max-width: 767.98px) {
+    .hero-card .card-body { padding: 0.75rem; }
+}
+
+/* Sticky site footer */
+.site-footer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(255,255,255,0.92);
+    border-top: 1px solid #e9ecef;
+    padding: 0.45rem 0;
+    text-align: center;
+    font-size: 0.85rem;
+    z-index: 1030;
+}
+
+/* Add spacing at page bottom so content is not covered by footer */
+.content-with-footer { padding-bottom: 60px !important; }

@@ -1,0 +1,18 @@
+[
+  {
+    "ContainingType": "SafeSkies.Controllers.Api.GeocodeController",
+    "Method": "Get",
+    "RelativePath": "api/Geocode",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "q",
+        "Type": "System.String",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  }
+]

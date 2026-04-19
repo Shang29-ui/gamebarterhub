@@ -1,0 +1,51 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using SafeSkies.Models;
+using SafeSkies.Services;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace SafeSkies.Controllers
+{
+    public class HomeController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+        private readonly WeatherServices _weatherService;
+
+        public HomeController(ApplicationDbContext context, WeatherServices weatherService)
+        {
+            _context = context;
+            _weatherService = weatherService;
+        }
+
+        public async Task<IActionResult> Index(string region = "Luzon")
+        {
+            // Alerts from DB
+            var alerts = _context.WeatherAlerts
+                                 .OrderByDescending(a => a.Timestamp)
+                                 .Take(10)
+                                 .ToList();
+
+            // Map region to coordinates (approximate center for each major island group)
+            (double lat, double lon) coords = region?.ToLowerInvariant() switch
+            {
+                "luzon" => (16.0, 121.0),
+                "visayas" => (11.0, 124.0),
+                "mindanao" => (8.5, 125.0),
+                _ => (15.3, 119.9) // default coordinates
+            };
+
+            // Build strongly-typed view model
+            var model = new HomeViewModel
+            {
+                Alerts = alerts,
+                Region = region,
+                MapLat = coords.lat,
+                MapLon = coords.lon,
+                CurrentWeather = await _weatherService.GetWeatherAsync(coords.lat, coords.lon),
+                Forecast = null
+            };
+
+            return View(model);
+        }
+    }
+}

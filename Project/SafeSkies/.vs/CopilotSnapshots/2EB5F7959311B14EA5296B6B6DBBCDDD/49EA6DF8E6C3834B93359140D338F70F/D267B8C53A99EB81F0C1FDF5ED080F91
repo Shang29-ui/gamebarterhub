@@ -1,0 +1,69 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using SafeSkies.Hubs;
+using SafeSkies.Models;
+using System.Threading.Tasks;
+
+namespace SafeSkies.Controllers
+{
+    public class WeatherAlertsController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+        private readonly IHubContext<WeatherHub> _hubContext;
+
+        public WeatherAlertsController(ApplicationDbContext context, IHubContext<WeatherHub> hubContext)
+        {
+            _context = context;
+            _hubContext = hubContext;
+        }
+
+        public IActionResult Index()
+        {
+            var alerts = _context.WeatherAlerts
+                                 .OrderByDescending(a => a.Timestamp)
+                                 .ToList();
+            return View(alerts);
+        }
+
+        // Return latest alerts as JSON for client-side refresh
+        [HttpGet]
+        public IActionResult GetLatest(int take = 10)
+        {
+            var alerts = _context.WeatherAlerts
+                                 .OrderByDescending(a => a.Timestamp)
+                                 .Take(take)
+                                 .Select(a => new {
+                                     a.Id,
+                                     a.Location,
+                                     a.Severity,
+                                     a.Message,
+                                     Timestamp = a.Timestamp.ToString("o") // ISO format
+                                 })
+                                 .ToList();
+
+            return Json(alerts);
+        }
+
+        // Create a new alert (useful for admin UI or API). This will broadcast via SignalR to connected clients.
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] WeatherAlert alert)
+        {
+            if (alert == null) return BadRequest();
+
+            alert.Timestamp = DateTime.Now;
+            _context.WeatherAlerts.Add(alert);
+            await _context.SaveChangesAsync();
+
+            // Broadcast to all connected clients
+            await _hubContext.Clients.All.SendAsync("ReceiveWeatherAlert", new {
+                id = alert.Id,
+                location = alert.Location,
+                severity = alert.Severity,
+                message = alert.Message,
+                timestamp = alert.Timestamp.ToString("o")
+            });
+
+            return CreatedAtAction(nameof(GetLatest), new { id = alert.Id }, alert);
+        }
+    }
+}

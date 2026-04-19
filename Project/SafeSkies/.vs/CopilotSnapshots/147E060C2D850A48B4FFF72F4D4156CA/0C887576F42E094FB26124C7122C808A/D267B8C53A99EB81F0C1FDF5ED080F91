@@ -1,0 +1,23 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using SafeSkies.Models;
+
+namespace SafeSkies.Controllers
+{
+    public class WeatherAlertsController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+
+        public WeatherAlertsController(ApplicationDbContext context)
+        {
+            _context = context;
+        }
+
+        public IActionResult Index()
+        {
+            var alerts = _context.WeatherAlerts
+                                 .OrderByDescending(a => a.Timestamp)
+                                 .ToList();
+            return View(alerts);
+        }
+    }
+}

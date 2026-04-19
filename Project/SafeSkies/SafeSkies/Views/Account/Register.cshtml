@@ -1,0 +1,127 @@
+﻿@model SafeSkies.Models.RegisterViewModel
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Register – SafeSkies</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            background: url('@Url.Content("~/image/clouds.jpg")') no-repeat center center fixed;
+            background-size: cover;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: "Segoe UI", sans-serif;
+        }
+
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+        }
+
+        .form-container {
+            position: relative;
+            background: rgba(255,255,255,0.92);
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+            width: 400px;
+            z-index: 1;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+            font-size: 28px;
+            text-align: center;
+            color: #333;
+        }
+
+        .input {
+            margin-bottom: 18px;
+        }
+
+            .input input {
+                width: 100%;
+                padding: 14px;
+                border-radius: 10px;
+                border: 1px solid #ccc;
+                font-size: 15px;
+            }
+
+        .register-btn {
+            padding: 14px;
+            background: linear-gradient(90deg,#5b7cfa,#7b5dfa);
+            border: none;
+            color: white;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            width: 100%;
+        }
+
+            .register-btn:hover {
+                background: linear-gradient(90deg,#4a6ae0,#6a4ae0);
+            }
+
+        .validation-summary {
+            color: red;
+            margin-bottom: 10px;
+        }
+
+        .back-link {
+            margin-top: 15px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+            .back-link a {
+                color: #007bff;
+                text-decoration: none;
+            }
+    </style>
+</head>
+<body>
+
+    <div class="overlay"></div>
+
+    <div class="form-container">
+        <h2>Create Account</h2>
+
+        <form asp-action="Register" method="post">
+            <div asp-validation-summary="All" class="validation-summary"></div>
+
+            <div class="input">
+                <input asp-for="Email" placeholder="Email" />
+            </div>
+
+            <div class="input">
+                <input asp-for="MobileNumber" placeholder="Mobile Number" />
+            </div>
+
+            <div class="input">
+                <input asp-for="Password" placeholder="Password" type="password" />
+            </div>
+
+            <div class="input">
+                <input asp-for="ConfirmPassword" placeholder="Confirm Password" type="password" />
+            </div>
+
+            <button type="submit" class="register-btn">Register</button>
+        </form>
+
+        <div class="back-link">
+            Already have an account? <a asp-action="Login">Login here</a>
+        </div>
+    </div>
+
+</body>
+</html>

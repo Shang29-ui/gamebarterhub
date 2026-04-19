@@ -1,0 +1,161 @@
+﻿@model IEnumerable<SafeSkies.Models.WeatherAlert>
+
+<div class="container">
+    <h2 class="mb-3">Active Weather Alerts</h2>
+
+    <div id="alertsList" class="list-group">
+        @foreach (var alert in Model)
+        {
+            var badgeClass = alert.Severity switch
+            {
+                "High" => "bg-danger",
+                "Moderate" => "bg-warning text-dark",
+                "Low" => "bg-success",
+                _ => "bg-secondary"
+            };
+
+            <a data-id="@alert.Id" class="list-group-item list-group-item-action d-flex justify-content-between align-items-start" href="#">
+                <div class="ms-2 me-auto">
+                    <div class="fw-bold">@alert.Location</div>
+                    <div class="text-truncate" style="max-width:600px;">@alert.Message</div>
+                </div>
+                <div class="text-end small d-flex align-items-start">
+                    <div>
+                        <span class="badge @badgeClass rounded-pill">@alert.Severity</span>
+                        <div class="text-muted">@alert.Timestamp.ToLocalTime().ToString("g")</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-danger ms-3 delete-alert-btn" data-id="@alert.Id" title="Dismiss">&times;</button>
+                </div>
+            </a>
+        }
+    </div>
+</div>
+
+<script>
+    // Poll the server for updated alerts every 30s and update the list.
+    (function(){
+        const listEl = document.getElementById('alertsList');
+        if(!listEl) return;
+
+        function severityClass(sev){
+            return sev === 'High' ? 'bg-danger' : (sev === 'Moderate' ? 'bg-warning text-dark' : (sev === 'Low' ? 'bg-success' : 'bg-secondary'));
+        }
+
+        function toLocalShort(iso){
+            try{
+                const d = new Date(iso);
+                return d.toLocaleString();
+            }catch(e){ return iso; }
+        }
+
+        async function refresh(){
+            try{
+                const res = await fetch('/WeatherAlerts/GetLatest');
+                if(!res.ok) return;
+                const data = await res.json();
+                listEl.innerHTML = '';
+                for(const a of data){
+                    const item = document.createElement('a');
+                    item.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-start';
+                    item.href = '#';
+
+                    const main = document.createElement('div');
+                    main.className = 'ms-2 me-auto';
+                    const title = document.createElement('div'); title.className='fw-bold'; title.textContent = a.location;
+                    const msg = document.createElement('div'); msg.className='text-truncate'; msg.style.maxWidth='600px'; msg.textContent = a.message;
+                    main.appendChild(title); main.appendChild(msg);
+
+                    const right = document.createElement('div'); right.className='text-end small';
+                    const badge = document.createElement('span'); badge.className = 'badge ' + severityClass(a.severity) + ' rounded-pill'; badge.textContent = a.severity;
+                    const time = document.createElement('div'); time.className='text-muted'; time.textContent = toLocalShort(a.timestamp);
+                    right.appendChild(badge); right.appendChild(time);
+
+                    item.appendChild(main); item.appendChild(right);
+                    listEl.appendChild(item);
+                }
+            }catch(e){ console.debug('alerts refresh failed', e); }
+        }
+
+        // initial poll after load
+        setTimeout(refresh, 500);
+        setInterval(refresh, 30000);
+    })();
+</script>
+
+<script>
+    // Real-time updates via SignalR
+    (function(){
+        if(typeof signalR === 'undefined') return; // signalR client not loaded
+
+        const listEl = document.getElementById('alertsList');
+        if(!listEl) return;
+
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl('/weatherHub')
+            .withAutomaticReconnect()
+            .build();
+
+        connection.on('ReceiveWeatherAlert', function(a){
+            try{
+                // create a new list item and prepend
+                const item = document.createElement('a');
+                item.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-start';
+                item.href = '#';
+
+                const main = document.createElement('div');
+                main.className = 'ms-2 me-auto';
+                const title = document.createElement('div'); title.className='fw-bold'; title.textContent = a.location || a.Location || '';
+                const msg = document.createElement('div'); msg.className='text-truncate'; msg.style.maxWidth='600px'; msg.textContent = a.message || a.Message || '';
+                main.appendChild(title); main.appendChild(msg);
+
+                const right = document.createElement('div'); right.className='text-end small';
+                const sev = (a.severity || a.Severity || '').toString();
+                const badge = document.createElement('span'); badge.className = 'badge ' + (sev === 'High' ? 'bg-danger' : (sev === 'Moderate' ? 'bg-warning text-dark' : (sev === 'Low' ? 'bg-success' : 'bg-secondary'))) + ' rounded-pill'; badge.textContent = sev || 'Info';
+                const time = document.createElement('div'); time.className='text-muted';
+                try{ time.textContent = new Date(a.timestamp || a.Timestamp).toLocaleString(); }catch(e){ time.textContent = a.timestamp || a.Timestamp; }
+                right.appendChild(badge); right.appendChild(time);
+
+                item.appendChild(main); item.appendChild(right);
+
+                // insert at top
+                if(listEl.firstChild) listEl.insertBefore(item, listEl.firstChild); else listEl.appendChild(item);
+
+                // attach delete handler to the button if present
+                const btn = item.querySelector('.delete-alert-btn');
+                if(btn) btn.addEventListener('click', onDeleteClick);
+
+                // Optionally show browser notification
+                if(window.Notification && Notification.permission === 'granted'){
+                    try{ new Notification((a.location || a.Location || 'Alert'), { body: (a.message || a.Message || '' ) }); }catch(e){}
+                } else if(window.Notification && Notification.permission !== 'denied'){
+                    Notification.requestPermission();
+                }
+            }catch(e){ console.debug('signalr recv alert error', e); }
+        });
+
+        // remove alert when server notifies of deletion
+        connection.on('RemoveWeatherAlert', function(id){
+            try{
+                const el = listEl.querySelector('[data-id="' + id + '"]');
+                if(el) el.remove();
+            }catch(e){}
+        });
+
+        // delete button handler
+        function onDeleteClick(e){
+            const id = this.getAttribute('data-id');
+            if(!id) return;
+            fetch('/WeatherAlerts/Delete?id=' + encodeURIComponent(id), { method: 'POST' }).then(function(res){
+                if(res.ok || res.status === 204){
+                    // removed on server; UI will be updated via SignalR but remove optimistically
+                    const el = listEl.querySelector('[data-id="' + id + '"]'); if(el) el.remove();
+                } else console.error('delete failed', res.status);
+            }).catch(function(err){ console.error('delete error', err); });
+        }
+
+        // attach delete handler to any existing buttons rendered on the page
+        try{ document.querySelectorAll('.delete-alert-btn').forEach(btn => btn.addEventListener('click', onDeleteClick)); }catch(e){}
+
+        connection.start().catch(function(err){ console.error('SignalR start failed:', err); });
+    })();
+</script>

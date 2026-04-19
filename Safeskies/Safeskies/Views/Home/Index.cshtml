@@ -1,0 +1,58 @@
+﻿@{
+    ViewData["Title"] = "Home Page";
+}
+
+<h2>Current Weather</h2>
+<p>@ViewBag.Weather</p>
+
+<div class="text-center">
+    <h1 class="display-4">Welcome</h1>
+    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+</div>
+
+@{
+    ViewData["Title"] = "Weather Guard Dashboard";
+}
+
+<style>
+    body {
+        font-family: 'Segoe UI', sans-serif;
+        background: linear-gradient(to right, #e0f7fa, #ffffff);
+        padding: 40px;
+        color: #333;
+    }
+
+    .weather-card {
+        background-color: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        padding: 30px;
+        max-width: 400px;
+        margin: auto;
+        text-align: center;
+    }
+
+    .weather-card h2 {
+        font-size: 24px;
+        margin-bottom: 20px;
+        color: #0077b6;
+    }
+
+    .weather-card p {
+        font-size: 18px;
+        margin: 10px 0;
+    }
+
+    .logo {
+        font-size: 28px;
+        font-weight: bold;
+        color: #0077b6;
+        margin-bottom: 20px;
+    }
+</style>
+
+<div class="weather-card">
+    <div class="logo">🌤️ Weather Guard</div>
+    <h2>Current Weather</h2>
+    <p>@ViewBag.Weather</p>
+</div>
